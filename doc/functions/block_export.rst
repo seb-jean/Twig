@@ -21,7 +21,9 @@ The ``block_export`` function exports data from the block being rendered, so tha
     {% set attributes = block_data('attributes') %}
 
 The function outputs nothing and does not change how the block is rendered.
-The data is ignored when ``block_export`` is called outside of a ``block_data`` call.
+The data is only evaluated while ``block_data`` renders the block: when the
+block is rendered as usual, for instance with ``block``, the argument of
+``block_export`` is not evaluated, so exporting data costs nothing.
 
 .. note::
 

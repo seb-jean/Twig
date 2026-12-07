@@ -1,5 +1,6 @@
 # 3.32.0 (2026-XX-XX)
 
+ * Add the `block_data` and `block_export` functions (in the HTML extra package)
  * Fix blank text nested in tags outside of blocks in a child template being rendered
  * Fix compiled template cache collisions between regular extensions and their attribute wrappers
  * Add the `true` and `false` tests

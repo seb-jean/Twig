@@ -1,0 +1,20 @@
+--TEST--
+"block_export" function only evaluates the data while "block_data" renders the block
+--TEMPLATE--
+{{ block('exporting') }}{{ counter.count }}
+{{ block_data('exporting')|json_encode|raw }}{{ counter.count }}
+{{ block('exporting') }}{{ counter.count }}
+{%- block exporting %}{% do block_export(counter.next) %}{% endblock -%}
+--DATA--
+return ['counter' => new class {
+    public int $count = 0;
+
+    public function next(): array
+    {
+        return ['count' => ++$this->count];
+    }
+}]
+--EXPECT--
+0
+{"count":1}1
+1

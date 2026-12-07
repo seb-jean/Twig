@@ -19,14 +19,25 @@ use Twig\Extra\Html\HtmlAttr\AttributeValueInterface;
 use Twig\Extra\Html\HtmlAttr\InlineStyle;
 use Twig\Extra\Html\HtmlAttr\MergeableInterface;
 use Twig\Extra\Html\HtmlAttr\SeparatedTokenList;
+use Twig\Extra\Html\Node\BlockDataExpression;
+use Twig\Extra\Html\Node\BlockExportExpression;
 use Twig\Markup;
+use Twig\Node\Expression\AbstractExpression;
+use Twig\Node\Node;
+use Twig\Parser;
 use Twig\Runtime\EscaperRuntime;
+use Twig\Template;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
+use Twig\Util\CallableArgumentsExtractor;
 
 final class HtmlExtension extends AbstractExtension
 {
     private $mimeTypes;
+    /**
+     * The data exported by the block being rendered by block_data(), or null outside of a block_data() call.
+     */
+    private mixed $exportedBlockData = null;
 
     public function __construct(?MimeTypes $mimeTypes = null)
     {
@@ -48,7 +59,69 @@ final class HtmlExtension extends AbstractExtension
             new TwigFunction('html_classes', [self::class, 'htmlClasses']),
             new TwigFunction('html_cva', [self::class, 'htmlCva']),
             new TwigFunction('html_attr', [self::class, 'htmlAttr'], ['needs_environment' => true, 'is_safe' => ['html']]),
+            new TwigFunction('block_data', null, ['parser_callable' => [self::class, 'parseBlockDataFunction']]),
+            new TwigFunction('block_export', null, ['parser_callable' => [self::class, 'parseBlockExportFunction']]),
         ];
+    }
+
+    /**
+     * @internal
+     */
+    public static function parseBlockDataFunction(Parser $parser, Node $fakeNode, $args, int $line): AbstractExpression
+    {
+        $fakeFunction = new TwigFunction('block_data', static fn ($name, $template = null) => null);
+        $args = (new CallableArgumentsExtractor($fakeNode, $fakeFunction))->extractArguments($args);
+
+        return new BlockDataExpression($args[0], $args[1] ?? null, $line);
+    }
+
+    /**
+     * @internal
+     */
+    public static function parseBlockExportFunction(Parser $parser, Node $fakeNode, $args, int $line): AbstractExpression
+    {
+        $fakeFunction = new TwigFunction('block_export', static fn ($data) => null);
+        $args = (new CallableArgumentsExtractor($fakeNode, $fakeFunction))->extractArguments($args);
+
+        return new BlockExportExpression($args[0], $line);
+    }
+
+    /**
+     * Renders a block and returns the data exported via block_export() instead of the rendered string.
+     *
+     * @internal
+     */
+    public function renderBlockData(Template $template, string $name, array $context, array $blocks = []): mixed
+    {
+        $previous = $this->exportedBlockData;
+        $this->exportedBlockData = [];
+        try {
+            $template->renderBlock($name, $context, $blocks);
+
+            return $this->exportedBlockData;
+        } finally {
+            $this->exportedBlockData = $previous;
+        }
+    }
+
+    /**
+     * Whether a block_data() call is rendering a block, which is the only time block_export() evaluates its argument.
+     *
+     * @internal
+     */
+    public function isExportingBlockData(): bool
+    {
+        return null !== $this->exportedBlockData;
+    }
+
+    /**
+     * @internal
+     */
+    public function exportBlockData(mixed $data): void
+    {
+        if (null !== $this->exportedBlockData) {
+            $this->exportedBlockData = $data ?? [];
+        }
     }
 
     /**

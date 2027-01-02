@@ -107,10 +107,11 @@ to another implementation (for instance ``ParsedownExtra``, which extends
 
 .. caution::
 
-    The output of the filter is marked as safe for HTML. The default
-    ``tempest/markdown`` converter passes raw HTML, raw ``@@ ... @@`` blocks,
-    and unsafe links through, so only use it on trusted input, or pass a
-    converter configured to sanitize its output to ``TempestMarkdown``.
+    The output of the filter is marked as safe for HTML. By default, all the
+    converters pass raw HTML and unsafe links (like ``javascript:`` ones)
+    through, and ``tempest/markdown`` also passes raw ``@@ ... @@`` blocks. Only
+    use them on trusted input, or configure the underlying library to sanitize
+    its output.
 
 When using ``twig/extra-bundle``, register your converter as the
 ``twig.markdown.default`` service to make it the one used by the filter:
